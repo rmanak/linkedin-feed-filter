@@ -1,0 +1,95 @@
+/*
+ * LinkedIn Feed Filter.
+ * A hidden post stays IN THE LAYOUT at 1px height. LinkedIn's LazyColumn loads the next page
+ * when items intersect the viewport; display:none or height:0 makes the feed stop loading (spec §5).
+ * margin-bottom cancels the 1px plus the list's flex gap. content.js overrides it at runtime
+ * with the measured row-gap.
+ */
+[data-testid="mainFeed"] > [data-lf-state="hidden"] {
+  display: block !important;
+  height: 1px !important;
+  min-height: 0 !important;
+  max-height: 1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  margin-top: 0 !important;
+  margin-bottom: -5px !important;
+  overflow: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+/* Placeholder mode: a thin, click-to-reveal bar. */
+[data-testid="mainFeed"] > [data-lf-state="placeholder"] {
+  display: block !important;
+  position: relative !important;
+  height: 34px !important;
+  min-height: 0 !important;
+  max-height: 34px !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  cursor: pointer !important;
+  border-radius: 8px !important;
+}
+[data-testid="mainFeed"] > [data-lf-state="placeholder"] > * {
+  visibility: hidden !important;
+}
+[data-testid="mainFeed"] > [data-lf-state="placeholder"]::before {
+  content: attr(data-lf-label);
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  border: 1px dashed rgba(128, 128, 128, 0.45);
+  border-radius: 8px;
+  background: rgba(128, 128, 128, 0.08);
+  color: inherit;
+  opacity: 0.75;
+  font: 500 13px/1 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+[data-testid="mainFeed"] > [data-lf-state="placeholder"]:hover::before {
+  opacity: 1;
+  border-style: solid;
+}
+/* A post the user revealed gets a faint left rule so it's clear the filter matched it. */
+[data-testid="mainFeed"] > [data-lf-state="revealed"] {
+  box-shadow: inset 3px 0 0 rgba(128, 128, 128, 0.5) !important;
+}
+
+/* Debug mode: outline matches instead of hiding them. */
+[data-testid="mainFeed"] > [data-lf-state="debug"] {
+  position: relative !important;
+  outline: 3px solid #e53935 !important;
+  outline-offset: -3px !important;
+}
+[data-testid="mainFeed"] > [data-lf-state="debug"]::before {
+  content: attr(data-lf-label);
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 10;
+  max-width: 70%;
+  padding: 2px 8px;
+  border-bottom-left-radius: 6px;
+  background: #e53935;
+  color: #fff;
+  font: 600 11px/1.5 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+/* Right-rail ad (outside the feed list, so it can be removed from layout safely). */
+[data-lf-rail="hidden"] {
+  display: none !important;
+}
+[data-lf-rail="debug"] {
+  outline: 3px solid #e53935 !important;
+  outline-offset: -3px !important;
+}
