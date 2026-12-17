@@ -1,6 +1,6 @@
 'use strict';
 
-const DEFAULTS = globalThis.LF_DEFAULTS;
+const loadSettings = async () => globalThis.LF_RESOLVE(await chrome.storage.sync.get(null));
 const CATEGORIES = globalThis.LF_CATEGORIES;
 const MODE_HINTS = {
   hide: 'Matching posts collapse to nothing. The feed keeps loading as you scroll.',
@@ -80,10 +80,10 @@ async function main() {
     r.addEventListener('change', () => r.checked && chrome.storage.sync.set({ mode: r.value }));
   }
 
-  render(await chrome.storage.sync.get(DEFAULTS));
+  render(await loadSettings());
   chrome.storage.onChanged.addListener(async (_c, area) => {
     if (area !== 'sync') return;
-    render(await chrome.storage.sync.get(DEFAULTS));
+    render(await loadSettings());
     setTimeout(refreshStats, 50);
   });
 

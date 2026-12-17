@@ -4,6 +4,8 @@
  * when items intersect the viewport; display:none or height:0 makes the feed stop loading (spec §5).
  * margin-bottom cancels the 1px plus the list's flex gap. content.js overrides it at runtime
  * with the measured row-gap.
+ * LinkedIn's wrappers are inline `display: contents`, which draws no box of its own, so every
+ * state below must force `display: block` or its height/outline/label has no effect (spec V2 §9.3).
  */
 [data-testid="mainFeed"] > [data-lf-state="hidden"] {
   display: block !important;
@@ -58,11 +60,13 @@
 }
 /* A post the user revealed gets a faint left rule so it's clear the filter matched it. */
 [data-testid="mainFeed"] > [data-lf-state="revealed"] {
+  display: block !important;
   box-shadow: inset 3px 0 0 rgba(128, 128, 128, 0.5) !important;
 }
 
 /* Debug mode: outline matches instead of hiding them. */
 [data-testid="mainFeed"] > [data-lf-state="debug"] {
+  display: block !important;
   position: relative !important;
   outline: 3px solid #e53935 !important;
   outline-offset: -3px !important;

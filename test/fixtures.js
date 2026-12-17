@@ -1,4 +1,5 @@
-/* Synthetic feed markup that reproduces the structures recorded in linkedin-feed-filter-spec.md. */
+/* Synthetic feed markup that reproduces the structures recorded in linkedin-feed-filter-spec_V2.md.
+ * F = November markup (degree markers, no role="group"); N = December markup (§9). */
 'use strict';
 
 let uid = 0;
@@ -140,4 +141,50 @@ const F = {
   emptyWrapper: () => `<div data-lazy-mount-id="late"><div data-display-contents="true"></div></div>`,
 };
 
-module.exports = { F, wrap, body, personActor };
+// ---------------------------------------------------------------- December 2026 markup (spec V2 §9.2)
+
+const wrapN = (inner) => wrap(inner).replace('<div data-lazy-mount-id', '<div style="display: contents" data-lazy-mount-id');
+
+const BUTTONS = {
+  follow: (n) => [`Follow ${n}`, 'Follow'],
+  connect: (n) => [`Invite ${n} to connect`, 'Connect'],
+  join: (n) => [`Join ${n}`, 'Join'],
+  following: (n) => [`Following ${n}`, 'Following'],
+};
+const button = (kind, name) => {
+  const [spoken, label] = BUTTONS[kind](name);
+  return `<div role="button" tabindex="0" componentkey="auto-component-x"><span>${spoken}</span><span aria-hidden="true">${label}</span></div>`;
+};
+const actorN = (name, { btn = null, badge = '', time = '6h', headline = 'Founder at KindEd' } = {}) => `
+  <a><figure><svg role="img" aria-label="View ${name}'s profile"></svg></figure></a>
+  <div role="group">
+    <a href="/in/x/">${badge ? `<div aria-label="${name} ${badge}">` : '<div>'}<p><span>${name}</span></p></div></a>
+    <p>·</p>${btn ? button(btn, name) : ''}
+    <a><p><span>${time}</span></p></a><p>·</p>
+    <a><p><span>${headline}</span></p></a>
+    <a aria-label="Visit my website"><span>Visit my website</span></a>
+  </div>`;
+const contextN = (text, who) => `
+  <a><figure><svg aria-label="View ${who}'s profile"></svg></figure></a>
+  <p><span>${text}</span><a aria-label="View ${who}'s profile"><span>${who}</span></a></p>
+  <hr role="presentation">`;
+const postN = (name, opts = {}) =>
+  wrapN(`${opts.context ? contextN(opts.context, opts.who || 'Yann LeCun') : ''}
+    ${actorN(name, opts)}${menu(name)}${opts.after || ''}${opts.noBody ? '' : body('text')}${opts.tail || ''}`);
+
+const N = {
+  post: postN,
+  connected: (name = 'Dan Mazur') => postN(name, { badge: 'Verified' }),
+  follow: (name = 'Jane Kim') => postN(name, { btn: 'follow', badge: 'Verified' }),
+  promoted: (name = 'Jeff Perkins') => postN(name, { btn: 'connect', time: 'Promoted' }),
+  followedBy: (name = 'Casey Lin') => postN(name, { btn: 'follow', context: 'Followed by', who: 'Sam Rivera' }),
+  // A connection reshares a stranger's post: the second role=group is the embedded author.
+  reshare: ({ commentary = true } = {}) =>
+    wrapN(`${actorN('Eve Friend')}${menu('Eve Friend')}${commentary ? body('my comment') : ''}
+      ${actorN('Zed Far', { btn: 'follow' })}${commentary ? '' : body('original')}`),
+  recommended: () =>
+    wrapN(`<p><span>Recommended for you</span></p><ul><li><span>Jan K</span><span>Followed by 3 connections</span>
+      <button aria-label="Follow Jan K"><span>Follow</span></button></li></ul>`),
+};
+
+module.exports = { F, N, wrap, body, personActor };

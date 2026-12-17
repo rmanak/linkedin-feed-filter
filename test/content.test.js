@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { JSDOM } = require('jsdom');
-const { F } = require('./fixtures');
+const { F, N } = require('./fixtures');
 
 const SRC = ['defaults.js', 'classifier.js', 'content.js'].map((f) =>
   fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8')
@@ -84,8 +84,8 @@ test('hides the four categories, leaves everything else, counts on badge', async
   assert.equal(s.hidden, 4);
   assert.equal(s.posts, 7); // composer/sort bar/placeholder are not posts
   assert.deepEqual(
-    { p: s.byTag.promoted, s: s.byTag.secondDegree, t: s.byTag.thirdDegree, f: s.byTag.followedBy },
-    { p: 1, s: 1, t: 1, f: 1 }
+    { p: s.byTag.promoted, n: s.byTag.notConnected, f: s.byTag.followedBy },
+    { p: 1, n: 2, f: 1 }
   );
   // dynamic gap style injected
   assert.ok(doc.getElementById('lf-dynamic-style'));
@@ -119,17 +119,17 @@ test('feed element mounting after load and being replaced (SPA)', async () => {
 });
 
 test('per-category toggles and master switch apply live', async () => {
-  const { w, doc, change } = setup({ stored: { secondDegree: false } });
+  const { w, doc, change } = setup({ stored: { notConnected: false } });
   const feed = mountFeed(doc, [F.promoted(), F.secondDegree(), F.followedByPerson()]);
   await frames(w);
   // followedByPerson is also 2nd; still hidden because followedBy is on
   assert.deepEqual(states(feed), ['hidden', null, 'hidden']);
   change({ followedBy: false });
   assert.deepEqual(states(feed), ['hidden', null, null]);
-  change({ secondDegree: true });
-  // followedByPerson is 2nd *with* context, so the "no context" toggle doesn't hide it
+  change({ notConnected: true });
+  // followedByPerson has a network reason, so the "Not connected" toggle doesn't hide it
   assert.deepEqual(states(feed), ['hidden', 'hidden', null]);
-  change({ secondDegreeContext: true });
+  change({ notConnectedContext: true });
   assert.deepEqual(states(feed), ['hidden', 'hidden', 'hidden']);
   change({ enabled: false });
   assert.deepEqual(states(feed), [null, null, null]);
@@ -140,8 +140,8 @@ test('default settings: plain 2nd hidden, 2nd liked by a connection kept', async
   const feed = mountFeed(doc, [F.secondDegree(), F.secondDegreeLiked(), F.secondDegreeCommentedOn()]);
   await frames(w);
   assert.deepEqual(states(feed), ['hidden', null, null]);
-  change({ mode: 'debug', secondDegreeContext: true });
-  assert.match(feed.children[1].title, /2nd via network · Morgan Lee ← Rohan Mehta likes this/);
+  change({ mode: 'debug', notConnectedContext: true });
+  assert.match(feed.children[1].title, /Via network · Morgan Lee ← Rohan Mehta likes this/);
 });
 
 test('placeholder mode with click-to-reveal, and debug mode', async () => {
@@ -154,7 +154,7 @@ test('placeholder mode with click-to-reveal, and debug mode', async () => {
   assert.deepEqual(states(feed), ['revealed', 'placeholder']);
   change({ mode: 'debug' });
   assert.deepEqual(states(feed), ['debug', 'debug']);
-  assert.match(feed.children[1].title, /3rd\+ · Jordan Patel/);
+  assert.match(feed.children[1].title, /Not connected · Jordan Patel/);
   change({ mode: 'hide' });
   assert.deepEqual(states(feed), ['hidden', 'hidden'], 'mode change resets reveals');
   assert.equal(feed.children[1].hasAttribute('title'), false);
@@ -196,4 +196,56 @@ test('right-rail ad (optional) is hidden only when enabled', async () => {
   assert.equal(feed.children[0].hasAttribute('data-lf-rail'), false, 'in-feed ads are handled by the feed rule');
   change({ rightRailAds: false });
   assert.equal(doc.getElementById('ad').hasAttribute('data-lf-rail'), false);
+});
+
+test('new markup, default settings: standalone strangers hidden, network engagement kept', async () => {
+  const { w, doc } = setup();
+  const feed = mountFeed(doc, [
+    N.connected(), N.follow(), N.post('Clem', { btn: 'follow', context: 'reposted this' }),
+    N.post('Ravid', { btn: 'follow', context: 'finds this funny' }), N.post('Group', { btn: 'join' }),
+    N.promoted(), N.followedBy(), N.recommended(), N.reshare(),
+  ]);
+  await frames(w);
+  assert.deepEqual(states(feed), [null, 'hidden', null, null, 'hidden', 'hidden', 'hidden', null, null]);
+});
+
+test('Follow button rendering late, then turning into "Following"', async () => {
+  const { w, doc } = setup();
+  const feed = mountFeed(doc, [N.follow()]);
+  const btn = feed.querySelector('[role="group"] [role="button"]');
+  const parent = btn.parentNode;
+  btn.remove();
+  await frames(w);
+  assert.deepEqual(states(feed), [null]);
+  parent.appendChild(btn);
+  await frames(w);
+  assert.deepEqual(states(feed), ['hidden']);
+  btn.lastElementChild.firstChild.nodeValue = 'Following';
+  await frames(w);
+  assert.deepEqual(states(feed), [null]);
+});
+
+test('v1.0 degree toggles carry over', async () => {
+  for (const [stored, expected] of [
+    [{ secondDegree: false, thirdDegree: false }, null],
+    [{ secondDegree: false }, 'hidden'],
+    [{ secondDegree: false, thirdDegree: false, notConnected: true }, 'hidden'],
+  ]) {
+    const { w, doc } = setup({ stored });
+    const feed = mountFeed(doc, [N.follow()]);
+    await frames(w);
+    assert.deepEqual(states(feed), [expected], JSON.stringify(stored));
+  }
+});
+
+test('debug mode warns once when the Follow button can no longer be found', async () => {
+  const { w, doc } = setup({ stored: { mode: 'debug' } });
+  const warnings = [];
+  w.console.warn = (m) => warnings.push(m);
+  const feed = mountFeed(doc, Array.from({ length: 10 }, () => N.connected()));
+  await frames(w);
+  feed.insertAdjacentHTML('beforeend', N.connected());
+  await frames(w);
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /RELATIONSHIP/);
 });

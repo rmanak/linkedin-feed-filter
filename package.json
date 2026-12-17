@@ -1,8 +1,8 @@
 {
   "name": "linkedin-feed-filter",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
-  "description": "Chrome extension: hide Promoted / 2nd / 3rd+ / Followed-by posts in the LinkedIn feed.",
+  "description": "Chrome extension: hide Promoted / Followed-by / not-connected posts in the LinkedIn feed.",
   "scripts": {
     "test": "node --test test/*.test.js",
     "icons": "python tools/make_icons.py",

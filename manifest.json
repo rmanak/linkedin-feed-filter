@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "LinkedIn Feed Filter",
-  "version": "1.0.0",
-  "description": "Hide Promoted, 2nd-degree, 3rd+-degree and \"Followed by\" posts from the LinkedIn feed without breaking infinite scroll.",
+  "version": "1.1.0",
+  "description": "Hide Promoted, \"Followed by\" and not-connected posts from the LinkedIn feed without breaking infinite scroll.",
   "permissions": ["storage"],
   "background": {
     "service_worker": "src/background.js"

@@ -1,7 +1,7 @@
 /*
  * LinkedIn Feed Filter – content script.
  *
- * Strategy (see linkedin-feed-filter-spec.md):
+ * Strategy (see linkedin-feed-filter-spec_V2.md):
  *  - Watch the DOM with one MutationObserver. Map every mutation to its feed-item wrapper
  *    (a direct child of [data-testid="mainFeed"]) and re-classify only those dirty wrappers,
  *    batched once per animation frame so nothing flashes on screen.
@@ -17,8 +17,9 @@
 
   const { classify, SEL } = globalThis.LF_CLASSIFIER;
   const DEFAULTS = globalThis.LF_DEFAULTS;
+  const RESOLVE = globalThis.LF_RESOLVE;
   const SHORT = globalThis.LF_SHORT;
-  const FEED_TAGS = ['promoted', 'secondDegree', 'secondDegreeContext', 'thirdDegree', 'followedBy', 'recommended', 'socialActivity'];
+  const FEED_TAGS = ['promoted', 'notConnected', 'notConnectedContext', 'followedBy', 'recommended', 'socialActivity'];
   const COUNTED_STATES = new Set(['hidden', 'placeholder', 'debug']);
   const STYLE_ID = 'lf-dynamic-style';
 
@@ -32,7 +33,8 @@
   let observer = null;
   let urlTimer = 0;
   let dead = false;
-  const records = new WeakMap(); // wrapper -> { tags, degree, name }
+  const records = new WeakMap(); // wrapper -> classify() result
+  const warned = new Set(); // diagnostics already logged on this page
 
   // Right-rail ad state (optional feature).
   let railMarked = new Set();
@@ -121,6 +123,7 @@
     }
     fullScan = false;
     if (railPending) scheduleRail();
+    if (settings.mode === 'debug') diagnose();
     report();
   }
 
@@ -177,8 +180,47 @@
       }
     }
     scanRailNow();
+    if (settings.mode === 'debug') diagnose();
     report();
   }
+
+  // ---------------------------------------------------------------- diagnostics (debug mode)
+
+  function feedRecords() {
+    if (!feed || !feed.isConnected) return [];
+    return Array.from(feed.children, (w) => [w, records.get(w)]).filter(([, rec]) => rec);
+  }
+
+  function warnOnce(msg) {
+    if (warned.has(msg)) return;
+    warned.add(msg);
+    console.warn(`[LinkedIn Feed Filter] ${msg}`);
+  }
+
+  /** Say which hook broke when LinkedIn changes its markup again (spec V2 §9.6, §9.8). */
+  function diagnose() {
+    const recs = feedRecords().map(([, rec]) => rec);
+    const actors = recs.filter((r) => r.hasActor);
+    if (recs.length >= 10 && !actors.length) warnOnce('author row not found: check SEL.actor');
+    if (actors.length >= 10 && !actors.some((r) => r.rel)) {
+      warnOnce('no Follow/Connect/Join button found on any post: check RELATIONSHIP');
+    }
+    if (recs.some((r) => r.degree)) warnOnce('degree markers (2nd / 3rd+) are back in the feed');
+  }
+
+  // For the DevTools console, with this extension selected as the JavaScript context.
+  globalThis.__lfTable = () =>
+    console.table(
+      feedRecords().map(([w, r]) => ({
+        name: r.name,
+        state: w.getAttribute('data-lf-state') || 'shown',
+        tags: r.tags.join(', '),
+        button: r.rel || '',
+        context: r.context,
+      }))
+    );
+
+  // ---------------------------------------------------------------- layout & clicks
 
   /** margin-bottom for collapsed items = -(row gap + 1px), so hidden posts leave no gap (spec §8). */
   function updateGap() {
@@ -334,8 +376,7 @@
 
   async function init() {
     try {
-      const stored = await chrome.storage.sync.get(DEFAULTS);
-      settings = { ...DEFAULTS, ...stored };
+      settings = RESOLVE(await chrome.storage.sync.get(null));
     } catch (_) {
       /* keep defaults */
     }
